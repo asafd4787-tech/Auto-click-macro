@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Trigger Macro Test UI</title>
+  <style>
+    :root {
+      --bg-panel: rgba(18, 20, 26, 0.94);
+      --accent: #e62e4d;
+      --accent-glow: rgba(230, 46, 77, 0.45);
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0d1117;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text-main);
+    }
+
+    /* Arka Plan Test Alanı (Kendi oyununuzu buraya entegre edebilirsiniz) */
+    #game-surface {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #1b2432 0%, #0b0e14 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
+    }
+
+    .hud-stats {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: flex;
+      gap: 14px;
+      pointer-events: none;
+    }
+
+    .hud-stats span strong {
+      color: var(--accent);
+    }
+
+    .camera-hint {
+      color: rgba(255, 255, 255, 0.25);
+      font-size: 14px;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    /* Tıklama Efekti (Test için görsel geri bildirim) */
+    .tap-ripple {
+      position: fixed;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid #00f2fe;
+      background: rgba(0, 242, 254, 0.25);
+      transform: translate(-50%, -50%) scale(0.5);
+      pointer-events: none;
+      z-index: 5;
+      animation: rippleAnim 0.25s ease-out forwards;
+    }
+
+    @keyframes rippleAnim {
+      to {
+        transform: translate(-50%, -50%) scale(1.6);
+        opacity: 0;
+      }
+    }
+
+    /* Sol Kenar Açma/Kapama Çubuğu */
+    #sidebar-toggle {
+      position: fixed;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 64px;
+      background: var(--accent);
+      border-radius: 0 12px 12px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 50;
+      box-shadow: 0 0 15px var(--accent-glow);
+      font-weight: bold;
+      font-size: 14px;
+      transition: opacity 0.2s;
+    }
+
+    /* Yayıncı Modu Aktifken Gizlilik */
+    body.streamer-mode #sidebar-toggle {
+      opacity: 0.08;
+      background: #ffffff;
+      box-shadow: none;
+    }
+
+    body.streamer-mode .trigger-btn {
+      opacity: 0 !important;
+      border-color: transparent !important;
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+
+    body.streamer-mode .hud-stats {
+      opacity: 0;
+    }
+
+    /* Yan Ayar Paneli (Videodaki RedMagic Tarzı) */
+    #control-panel {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 310px;
+      max-width: 85vw;
+      height: 100%;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border-right: 1px solid var(--border);
+      z-index: 40;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transform: translateX(-100%);
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    #control-panel.open {
+      transform: translateX(0);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .panel-title {
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge-active {
+      background: var(--accent);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .trigger-tabs {
+      display: flex;
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: rgba(230, 46, 77, 0.2);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .mode-selector {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .mode-btn {
+      flex: 1;
+      padding: 7px 4px;
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .control-group {
+      margin-bottom: 14px;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .cps-display {
+      font-size: 22px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .cps-display small {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-btn {
+      width: 30px;
+      height: 30px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: #fff;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .switch-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    .panel-footer {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-save {
+      flex: 2;
+      padding: 11px;
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      font-weight: 700;
+      border-radius: 6px;
+      cursor: pointer;
+      letter-spacing: 0.5px;
+    }
+
+    .btn-reset {
+      flex: 1;
+      padding: 11px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    /* Ekrandaki Tetik Halkaları */
+    .trigger-btn {
+      position: fixed;
+      border-radius: 50%;
+      border: 2px dashed rgba(255, 255, 255, 0.65);
+      background: rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      transform: translate(-50%, -50%);
+      transition: background 0.1s, border-color 0.1s;
+    }
+
+    .trigger-btn.editing {
+      border: 2px solid var(--accent);
+      background: rgba(230, 46, 77, 0.22);
+      box-shadow: 0 0 18px var(--accent-glow);
+    }
+
+    .trigger-btn.firing {
+      background: rgba(230, 46, 77, 0.45);
+      border-color: #fff;
+      transform: translate(-50%, -50%) scale(0.95);
+    }
+
+    .trigger-num {
+      font-size: 18px;
+      font-weight: 800;
+      pointer-events: none;
+    }
+
+    .trigger-sub {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.85);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Arka Plan Test / Oyun Katmanı -->
+  <div id="game-surface">
+    <div class="hud-stats">
+      <span>Anlık CPS: <strong id="live-cps">0</strong></span>
+      <span>Toplam Vuruş: <strong id="total-hits">0</strong></span>
+      <span>Kamera/Dokunma: <strong id="touch-status">Serbest</strong></span>
+    </div>
+    <div class="camera-hint">
+      Tetik tuşlarına basılı tutarken ekranda parmağınızı kaydırabilirsiniz.<br>
+      (Multi-Touch aktif - Ekran kilitlenmez)
+    </div>
+  </div>
+
+  <!-- Sol Menü Açma Butonu -->
+  <div id="sidebar-toggle" title="Makro Ayarları">⚡</div>
+
+  <!-- Tetik 1 ve Tetik 2 Halkaları -->
+  <div id="trigger-1" class="trigger-btn">
+    <span class="trigger-num">1</span>
+    <span class="trigger-sub" id="t1-label">18 CPS</span>
+  </div>
+
+  <div id="trigger-2" class="trigger-btn">
+    <span class="trigger-num">2</span>
+    <span class="trigger-sub" id="t2-label">17 CPS</span>
+  </div>
+
+  <!-- Yan Ayar Paneli -->
+  <div id="control-panel">
+    <div>
+      <div class="panel-header">
+        <div class="panel-title">
+          <span id="panel-trigger-name">Tetik 1</span>
+          <span class="badge-active" id="edit-badge">DÜZENLEME MODU</span>
+        </div>
+        <button id="close-panel" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;">✕</button>
+      </div>
+
+      <div class="trigger-tabs">
+        <button class="tab-btn active" data-target="1">TETİK 1</button>
+        <button class="tab-btn" data-target="2">TETİK 2</button>
+      </div>
+
+      <div class="mode-selector">
+        <button class="mode-btn active" data-mode="burst">SERİ (BASILI)</button>
+        <button class="mode-btn" data-mode="single">TEK VURUŞ</button>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>HIZ (Saniyedeki Dokunma)</span>
+          <span class="cps-display"><span id="cps-val">18</span> <small>CPS</small></span>
+        </div>
+        <div class="slider-row">
+          <button class="step-btn" id="cps-minus">-</button>
+          <input type="range" id="cps-slider" min="1" max="30" value="18" />
+          <button class="step-btn" id="cps-plus">+</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>DÜĞME BOYUTU</span>
+          <span><strong id="size-val">85</strong> px</span>
+        </div>
+        <div class="slider-row">
+          <button class="step-btn" id="size-minus">-</button>
+          <input type="range" id="size-slider" min="45" max="160" value="85" />
+          <button class="step-btn" id="size-plus">+</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>GÖRÜNÜRLÜK (OPAKLIK)</span>
+          <span><strong id="opacity-val">80</strong>%</span>
+        </div>
+        <input type="range" id="opacity-slider" min="15" max="100" value="80" style="width:100%;" />
+      </div>
+
+      <div class="switch-row">
+        <span>🎥 Yayıncı Modu (Tuşları Gizle)</span>
+        <input type="checkbox" id="streamer-toggle" />
+      </div>
+
+      <div class="switch-row">
+        <span>👁️ Vuruş Noktası Efekti</span>
+        <input type="checkbox" id="ripple-toggle" checked />
+      </div>
+    </div>
+
+    <div class="panel-footer">
+      <button class="btn-reset" id="reset-btn">SIFIRLA</button>
+      <button class="btn-save" id="save-btn">TAMAM & KAYDET</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'rm_macro_test_config_v1';
+
+    const defaultConfig = {
+      selectedTrigger: 1,
+      streamerMode: false,
+      showRipples: true,
+      triggers: {
+        1: { x: window.innerWidth * 0.82, y: window.innerHeight * 0.45, size: 90, cps: 18, mode: 'burst', opacity: 80 },
+        2: { x: window.innerWidth * 0.65, y: window.innerHeight * 0.55, size: 90, cps: 17, mode: 'burst', opacity: 80 }
+      }
+    };
+
+    let config = loadConfig();
+    let isEditing = false;
+    let totalHits = 0;
+    let recentHits = [];
+    const activeIntervals = { 1: null, 2: null };
+
+    // DOM Elemanları
+    const panel = document.getElementById('control-panel');
+    const toggleBtn = document.getElementById('sidebar-toggle');
+    const closePanelBtn = document.getElementById('close-panel');
+    const saveBtn = document.getElementById('save-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const gameSurface = document.getElementById('game-surface');
+
+    const elTriggers = {
+      1: document.getElementById('trigger-1'),
+      2: document.getElementById('trigger-2')
+    };
+
+    function loadConfig() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(defaultConfig));
+    }
+
+    function saveConfig() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+    }
+
+    function renderTriggers() {
+      [1, 2].forEach(id => {
+        const t = config.triggers[id];
+        const el = elTriggers[id];
+        el.style.left = t.x + 'px';
+        el.style.top = t.y + 'px';
+        el.style.width = t.size + 'px';
+        el.style.height = t.size + 'px';
+        el.style.opacity = config.streamerMode ? 0 : (t.opacity / 100);
+        el.classList.toggle('editing', isEditing);
+        document.getElementById(`t${id}-label`).textContent = t.mode === 'burst' ? `${t.cps} CPS` : 'TEK';
+      });
+
+      document.body.classList.toggle('streamer-mode', config.streamerMode);
+      document.getElementById('streamer-toggle').checked = config.streamerMode;
+      document.getElementById('ripple-toggle').checked = config.showRipples;
+    }
+
+    function syncPanelUI() {
+      const id = config.selectedTrigger;
+      const t = config.triggers[id];
+      document.getElementById('panel-trigger-name').textContent = `Tetik ${id}`;
+      document.getElementById('cps-val').textContent = t.cps;
+      document.getElementById('cps-slider').value = t.cps;
+      document.getElementById('size-val').textContent = t.size;
+      document.getElementById('size-slider').value = t.size;
+      document.getElementById('opacity-val').textContent = t.opacity;
+      document.getElementById('opacity-slider').value = t.opacity;
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.target) === id);
+      });
+
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === t.mode);
+      });
+    }
+
+    // Panel Aç / Kapat
+    function openPanel() {
+      isEditing = true;
+      panel.classList.add('open');
+      syncPanelUI();
+      renderTriggers();
+    }
+
+    function closePanel() {
+      isEditing = false;
+      panel.classList.remove('open');
+      saveConfig();
+      renderTriggers();
+    }
+
+    toggleBtn.addEventListener('click', openPanel);
+    closePanelBtn.addEventListener('click', closePanel);
+    saveBtn.addEventListener('click', closePanel);
+
+    resetBtn.addEventListener('click', () => {
+      config = JSON.parse(JSON.stringify(defaultConfig));
+      saveConfig();
+      syncPanelUI();
+      renderTriggers();
+    });
+
+    // Sekme ve Ayar Kontrolleri
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        config.selectedTrigger = Number(btn.dataset.target);
+        syncPanelUI();
+      });
+    });
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        config.triggers[config.selectedTrigger].mode = btn.dataset.mode;
+        syncPanelUI();
+        renderTriggers();
+      });
+    });
+
+    function updateTriggerProp(prop, val) {
+      config.triggers[config.selectedTrigger][prop] = val;
+      syncPanelUI();
+      renderTriggers();
+    }
+
+    document.getElementById('cps-slider').addEventListener('input', e => updateTriggerProp('cps', Number(e.target.value)));
+    document.getElementById('cps-minus').addEventListener('click', () => updateTriggerProp('cps', Math.max(1, config.triggers[config.selectedTrigger].cps - 1)));
+    document.getElementById('cps-plus').addEventListener('click', () => updateTriggerProp('cps', Math.min(30, config.triggers[config.selectedTrigger].cps + 1)));
+
+    document.getElementById('size-slider').addEventListener('input', e => updateTriggerProp('size', Number(e.target.value)));
+    document.getElementById('size-minus').addEventListener('click', () => updateTriggerProp('size', Math.max(45, config.triggers[config.selectedTrigger].size - 5)));
+    document.getElementById('size-plus').addEventListener('click', () => updateTriggerProp('size', Math.min(160, config.triggers[config.selectedTrigger].size + 5)));
+
+    document.getElementById('opacity-slider').addEventListener('input', e => updateTriggerProp('opacity', Number(e.target.value)));
+
+    document.getElementById('streamer-toggle').addEventListener('change', e => {
+      config.streamerMode = e.target.checked;
+      saveConfig();
+      renderTriggers();
+    });
+
+    document.getElementById('ripple-toggle').addEventListener('change', e => {
+      config.showRipples = e.target.checked;
+      saveConfig();
+    });
+
+    // Sanal Tıklama Gönderici (Alttaki Oyun Katmanına İletir)
+    function dispatchVirtualClick(x, y) {
+      totalHits++;
+      const now = performance.now();
+      recentHits.push(now);
+      document.getElementById('total-hits').textContent = totalHits;
+
+      // Alttaki katmana gerçek PointerEvent gönder
+      const target = document.elementFromPoint(x, y);
+      if (target && !target.classList.contains('trigger-btn')) {
+        target.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true }));
+        target.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: y, bubbles: true }));
+      }
+
+      if (config.showRipples && !config.streamerMode) {
+        const ripple = document.createElement('div');
+        ripple.className = 'tap-ripple';
+        ripple.style.left = x + 'px';
+        ripple.style.top = y + 'px';
+        document.body.appendChild(ripple);
+        setTimeout(() => ripple.remove(), 250);
+      }
+    }
+
+    // Canlı CPS Sayacı
+    setInterval(() => {
+      const now = performance.now();
+      recentHits = recentHits.filter(t => now - t <= 1000);
+      document.getElementById('live-cps').textContent = recentHits.length;
+    }, 100);
+
+    // Tetik Etkileşimi (Düzenleme Modunda Sürükleme, Oyun Modunda Seri Ateş)
+    [1, 2].forEach(id => {
+      const el = elTriggers[id];
+      let activePointerId = null;
+
+      el.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        activePointerId = e.pointerId;
+        el.setPointerCapture(e.pointerId);
+
+        if (isEditing) {
+          config.selectedTrigger = id;
+          syncPanelUI();
+          return;
+        }
+
+        // Oyun Modu: Makro Başlat
+        const t = config.triggers[id];
+        el.classList.add('firing');
+        dispatchVirtualClick(t.x, t.y);
+
+        if (t.mode === 'burst') {
+          clearInterval(activeIntervals[id]);
+          const intervalMs = Math.max(25, Math.round(1000 / t.cps));
+          activeIntervals[id] = setInterval(() => {
+            dispatchVirtualClick(t.x, t.y);
+          }, intervalMs);
+        }
+      });
+
+      el.addEventListener('pointermove', e => {
+        if (e.pointerId !== activePointerId) return;
+        if (isEditing) {
+          config.triggers[id].x = Math.max(20, Math.min(window.innerWidth - 20, e.clientX));
+          config.triggers[id].y = Math.max(20, Math.min(window.innerHeight - 20, e.clientY));
+          renderTriggers();
+        }
+      });
+
+      const stopTrigger = e => {
+        if (e.pointerId !== activePointerId) return;
+        activePointerId = null;
+        el.classList.remove('firing');
+        clearInterval(activeIntervals[id]);
+        activeIntervals[id] = null;
+        if (isEditing) saveConfig();
+      };
+
+      el.addEventListener('pointerup', stopTrigger);
+      el.addEventListener('pointercancel', stopTrigger);
+    });
+
+    // Arka Plan Kamera / Çoklu Dokunma Testi (Ekran Kilitlememe Doğrulaması)
+    gameSurface.addEventListener('pointermove', e => {
+      if (e.pressure > 0 || e.buttons > 0) {
+        document.getElementById('touch-status').textContent = `Kaydırılıyor (${Math.round(e.clientX)}, ${Math.round(e.clientY)})`;
+      }
+    });
+    gameSurface.addEventListener('pointerup', () => {
+      document.getElementById('touch-status').textContent = 'Serbest';
+    });
+
+    // İlk Yükleme
+    renderTriggers();
+  </script>
+</body>
+</html>
